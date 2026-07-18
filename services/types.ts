@@ -109,6 +109,8 @@ export type ArbitrageBet = {
   legs: ArbLeg[];
   /** Present when includeEventDetails=true. */
   event?: Partial<MatchEvent> & { home?: string; away?: string };
+  /** True for local sample data shown in the demo (not from the API). */
+  demo?: boolean;
 };
 
 /** WebSocket messages. */

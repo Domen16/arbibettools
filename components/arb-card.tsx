@@ -30,9 +30,16 @@ export function ArbCard({ bet, onPress }: { bet: ArbitrageBet; onPress?: () => v
       ]}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <ThemedText style={styles.title} numberOfLines={1}>
-            {title}
-          </ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText style={styles.title} numberOfLines={1}>
+              {title}
+            </ThemedText>
+            {bet.demo && (
+              <View style={[styles.sampleTag, { borderColor: c.border }]}>
+                <ThemedText style={[styles.sampleText, { color: c.faint }]}>SAMPLE</ThemedText>
+              </View>
+            )}
+          </View>
           <ThemedText style={[styles.market, { color: c.faint }]}>{market}</ThemedText>
         </View>
         <Mono weight="bold" style={[styles.profit, { color: c.positive }]}>
@@ -88,7 +95,10 @@ const styles = StyleSheet.create({
   card: { borderRadius: 18, borderWidth: 1, padding: 15, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   headerLeft: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontFamily: Sans.bold },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { fontSize: 15, fontFamily: Sans.bold, flexShrink: 1 },
+  sampleTag: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  sampleText: { fontSize: 9, fontFamily: Sans.extrabold, letterSpacing: 0.5 },
   market: { fontSize: 12, fontFamily: Sans.medium },
   profit: { fontSize: 20, lineHeight: 22 },
   legs: { borderTopWidth: 1, paddingTop: 12, gap: 9 },

@@ -15,6 +15,7 @@ import { Sans } from '@/constants/fonts';
 import { useArbitrage } from '@/hooks/use-arbitrage';
 import { useColors } from '@/hooks/use-colors';
 import { useSettings } from '@/hooks/use-settings';
+import { getDemoArbs } from '@/services/demo-data';
 import { formatAgo, formatPercent } from '@/utils/format';
 
 const SORTS = [
@@ -37,21 +38,27 @@ export default function SurebetsScreen() {
     return () => clearInterval(id);
   }, []);
 
+  // Real API results plus sample surebets for the current sport (demo).
+  const combined = useMemo(
+    () => [...data, ...getDemoArbs(settings.sport)],
+    [data, settings.sport]
+  );
+
   const sorted = useMemo(() => {
     if (sort === 'profit') {
-      return [...data].sort((a, b) => (b.profitMargin ?? 0) - (a.profitMargin ?? 0));
+      return [...combined].sort((a, b) => (b.profitMargin ?? 0) - (a.profitMargin ?? 0));
     }
-    return data;
-  }, [data, sort]);
+    return combined;
+  }, [combined, sort]);
 
   const { best, avg } = useMemo(() => {
-    if (!data.length) return { best: 0, avg: 0 };
-    const margins = data.map((b) => b.profitMargin ?? 0);
+    if (!combined.length) return { best: 0, avg: 0 };
+    const margins = combined.map((b) => b.profitMargin ?? 0);
     return {
       best: Math.max(...margins),
       avg: margins.reduce((s, m) => s + m, 0) / margins.length,
     };
-  }, [data]);
+  }, [combined]);
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
@@ -68,12 +75,12 @@ export default function SurebetsScreen() {
           Surebets
         </ThemedText>
         <ThemedText style={[styles.subtitle, { color: c.muted }]}>
-          {data.length} opportunities · {settings.bookmakers.length} bookmakers
+          {combined.length} opportunities · {settings.bookmakers.length} bookmakers
         </ThemedText>
 
         <View style={styles.tiles}>
-          <StatTile label="Best margin" value={data.length ? `+${formatPercent(best)}` : '—'} tone="positive" />
-          <StatTile label="Avg margin" value={data.length ? formatPercent(avg) : '—'} />
+          <StatTile label="Best margin" value={combined.length ? `+${formatPercent(best)}` : '—'} tone="positive" />
+          <StatTile label="Avg margin" value={combined.length ? formatPercent(avg) : '—'} />
           <StatTile label="Updated" value={formatAgo(loadedAt)} />
         </View>
 
@@ -95,8 +102,10 @@ export default function SurebetsScreen() {
           renderItem={({ item }) => (
             <ArbCard
               bet={item}
-              onPress={() =>
-                router.push({ pathname: '/match/[id]', params: { id: String(item.eventId) } })
+              onPress={
+                item.demo
+                  ? undefined
+                  : () => router.push({ pathname: '/match/[id]', params: { id: String(item.eventId) } })
               }
             />
           )}

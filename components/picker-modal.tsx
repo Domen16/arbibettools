@@ -1,13 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppIcon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
@@ -68,7 +60,7 @@ export function PickerModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable
-          style={[styles.sheet, { backgroundColor: c.background }] as ViewStyle}
+          style={[styles.sheet, { backgroundColor: c.background }]}
           onPress={(e) => e.stopPropagation()}>
           <View style={[styles.handle, { backgroundColor: c.border }]} />
 
