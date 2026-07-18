@@ -1,98 +1,138 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
+import { ArbCard } from '@/components/arb-card';
+import { BrandLogo } from '@/components/brand-logo';
+import { EmptyState } from '@/components/empty-state';
+import { FilterChips } from '@/components/filter-chips';
+import { LivePill } from '@/components/live-pill';
+import { StatTile } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Sans } from '@/constants/fonts';
+import { useArbitrage } from '@/hooks/use-arbitrage';
+import { useColors } from '@/hooks/use-colors';
+import { useSettings } from '@/hooks/use-settings';
+import { formatAgo, formatPercent } from '@/utils/format';
 
-export default function HomeScreen() {
+const SORTS = [
+  { label: 'Top profit', value: 'profit' },
+  { label: 'Newest', value: 'newest' },
+] as const;
+
+export default function SurebetsScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const c = useColors();
+  const { settings, hasApiKey } = useSettings();
+  const { data, loading, refreshing, error, loadedAt, refetch } = useArbitrage();
+  const [sort, setSort] = useState<'profit' | 'newest'>('profit');
+
+  // Tick so the "Updated" tile counts up.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const sorted = useMemo(() => {
+    if (sort === 'profit') {
+      return [...data].sort((a, b) => (b.profitMargin ?? 0) - (a.profitMargin ?? 0));
+    }
+    return data;
+  }, [data, sort]);
+
+  const { best, avg } = useMemo(() => {
+    if (!data.length) return { best: 0, avg: 0 };
+    const margins = data.map((b) => b.profitMargin ?? 0);
+    return {
+      best: Math.max(...margins),
+      avg: margins.reduce((s, m) => s + m, 0) / margins.length,
+    };
+  }, [data]);
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <View style={styles.brandRow}>
+          <View style={styles.brand}>
+            <BrandLogo size={26} />
+            <ThemedText style={styles.wordmark}>ArbiBet</ThemedText>
+          </View>
+          <LivePill status={loadedAt ? 'open' : hasApiKey ? 'connecting' : 'idle'} />
+        </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
+        <ThemedText type="title" style={styles.title}>
+          Surebets
         </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
+        <ThemedText style={[styles.subtitle, { color: c.muted }]}>
+          {data.length} opportunities · {settings.bookmakers.length} bookmakers
         </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+
+        <View style={styles.tiles}>
+          <StatTile label="Best margin" value={data.length ? `+${formatPercent(best)}` : '—'} tone="positive" />
+          <StatTile label="Avg margin" value={data.length ? formatPercent(avg) : '—'} />
+          <StatTile label="Updated" value={formatAgo(loadedAt)} />
+        </View>
+
+        <View style={styles.chips}>
+          <FilterChips options={SORTS} value={sort} onChange={setSort} />
+        </View>
+      </View>
+
+      {loading && !refreshing ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={c.accent} />
+        </View>
+      ) : (
+        <FlatList
+          data={sorted}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item }) => (
+            <ArbCard
+              bet={item}
+              onPress={() =>
+                router.push({ pathname: '/match/[id]', params: { id: String(item.eventId) } })
+              }
+            />
+          )}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refetch} tintColor={c.accent} />}
+          ListEmptyComponent={
+            error ? (
+              <EmptyState
+                icon={hasApiKey ? 'error-outline' : 'vpn-key'}
+                tone="error"
+                title={hasApiKey ? 'Could not load surebets' : 'API key required'}
+                message={error}
+              />
+            ) : (
+              <EmptyState
+                icon="search"
+                title="No surebets right now"
+                message="No guaranteed-profit bets across your bookmakers. Pull to refresh, or add more bookmakers in Settings."
+              />
+            )
+          }
+        />
+      )}
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingTop: 8, gap: 0 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wordmark: { fontSize: 17, fontFamily: Sans.extrabold, letterSpacing: -0.2 },
+  title: { marginTop: 16 },
+  subtitle: { fontSize: 13, fontFamily: Sans.medium, marginTop: 2 },
+  tiles: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  chips: { paddingTop: 14, paddingBottom: 4 },
+  list: { paddingHorizontal: 20, paddingBottom: 32, paddingTop: 4, gap: 12 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
